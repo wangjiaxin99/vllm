@@ -32,6 +32,10 @@ from vllm.models.deepseek_v32.amd.model import (
     DeepseekV32ForCausalLM,
     DeepseekV32Model,
 )
+from vllm.models.glm_loop.amd.quant_names import (
+    slot_to_checkpoint_name,
+    with_checkpoint_names,
+)
 from vllm.models.glm_loop.common.layout import (
     GlmLoopLayout,
     check_glm_loop_gate_weights,
@@ -225,8 +229,12 @@ class GlmLoopROCmModel(DeepseekV32Model):
         nn.Module.__init__(self)
 
         config = vllm_config.model_config.hf_config
-        quant_config = vllm_config.quant_config
         layout = resolve_glm_loop_layout(config)
+        vllm_config.quant_config = with_checkpoint_names(
+            vllm_config.quant_config,
+            lambda name: slot_to_checkpoint_name(name, layout),
+        )
+        quant_config = vllm_config.quant_config
         self.config = config
         self.loop_layout = layout
         self.device = current_platform.device_type
