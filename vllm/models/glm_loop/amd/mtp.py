@@ -22,6 +22,10 @@ from vllm.models.deepseek_v32.amd.mtp import (
     DeepseekV32MultiTokenPredictorLayer,
 )
 from vllm.models.deepseek_v32.common.kernels import fused_eh_norm
+from vllm.models.glm_loop.amd.quant_names import (
+    mtp_to_checkpoint_name,
+    with_checkpoint_names,
+)
 from vllm.models.glm_loop.common.mrope import GlmLoopTextMRoPE
 from vllm.models.glm_loop.common.mxfp8 import remap_mxfp8_scales
 from vllm.platforms import current_platform
@@ -119,7 +123,15 @@ class GlmLoopMTP(DeepseekV32MTP, GlmLoopTextMRoPE):
         speculative_config = vllm_config.speculative_config
         assert speculative_config is not None
         draft_model_config = speculative_config.draft_model_config
-        vllm_config = replace(vllm_config, model_config=draft_model_config)
+        target = vllm_config.model_config
+        vllm_config = replace(
+            vllm_config,
+            model_config=draft_model_config,
+            quant_config=with_checkpoint_names(
+                vllm_config.quant_config,
+                lambda name: mtp_to_checkpoint_name(name, target),
+            ),
+        )
         nn.Module.__init__(self)
         self.config = vllm_config.model_config.hf_config
         self.quant_config = vllm_config.quant_config
